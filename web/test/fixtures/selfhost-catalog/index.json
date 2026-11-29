@@ -1,0 +1,38 @@
+{
+  "v": 4,
+  "generatedAt": "2026-07-06T00:00:00.000Z",
+  "categories": [
+    "App Definition & Development"
+  ],
+  "projects": [
+    {
+      "name": "fluxcd",
+      "alias": "Flux CD",
+      "cat": 0,
+      "repo": "fluxcd/flux2",
+      "version": "v2.8.0",
+      "builtAt": "2026-07-06",
+      "groups": [
+        {
+          "g": "kustomize.toolkit.fluxcd.io",
+          "kinds": [
+            [
+              "kustomization",
+              [
+                "v1",
+                "v1beta2"
+              ],
+              1,
+              "Kustomization",
+              {
+                "n": [
+                  "ks"
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import { SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/server";
  * SUPPORTED_PROTOCOL_VERSIONS lists the legacy era, which the handler's
  * compatibility lane also still serves.
  */
-const MODERN_PROTOCOL_VERSION = "2026-07-28";
+export const MODERN_PROTOCOL_VERSION = "2026-07-28";
 
 /** Runtime identity, shared verbatim between the MCP server and its Server Card. */
 export const SERVER_INFO = { name: "flux-schema-catalog", title: "Flux Schema Catalog", version: "0.2.0" };
@@ -19,13 +19,13 @@ const SERVER_DESCRIPTION =
   "and a broad set of CNCF projects — an LLM-friendly kubectl explain for manifest work, no cluster required.";
 
 /** Server Card media type reserved by SEP-2127. */
-const SERVER_CARD_MEDIA_TYPE = "application/mcp-server-card+json";
+export const SERVER_CARD_MEDIA_TYPE = "application/mcp-server-card+json";
 
 /** Cards are public read-only metadata: open CORS and an hour of caching. */
-const DISCOVERY_HEADERS = {
+export const DISCOVERY_HEADERS = {
   "access-control-allow-origin": "*",
   "cache-control": "public, max-age=3600",
-};
+} as const;
 
 /**
  * Returns the request's origin with the protocol forced to https everywhere
@@ -41,13 +41,13 @@ function requestOrigin(req: Request): string {
 }
 
 /**
- * Serves the MCP Server Card (SEP-2127) for pre-connection discovery. The
- * card carries the draft registry shape (name/version/remotes) plus the
- * earlier serverInfo/transport/capabilities fields that discovery scanners
- * still check; every value mirrors what the live server reports.
+ * Builds the MCP Server Card (SEP-2127) body for the given streamable-HTTP
+ * endpoint. The card carries the draft registry shape (name/version/remotes)
+ * plus the earlier serverInfo/transport/capabilities fields that discovery
+ * scanners still check; every value mirrors what the live server reports.
+ * The media type follows the caller's Accept header.
  */
-export function serveServerCard(req: Request): Response {
-  const endpoint = `${requestOrigin(req)}/mcp`;
+export function buildServerCard(endpoint: string, accept: string): { body: string; contentType: string } {
   const card = {
     $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
     name: "dev.fluxoperator/flux-schema-catalog",
@@ -67,17 +67,12 @@ export function serveServerCard(req: Request): Response {
     transport: { type: "streamable-http", endpoint },
     capabilities: { tools: { listChanged: true } },
   };
-  const accept = req.headers.get("accept") ?? "";
-  return new Response(`${JSON.stringify(card, null, 2)}\n`, {
-    headers: {
-      ...DISCOVERY_HEADERS,
-      "content-type": accept.includes(SERVER_CARD_MEDIA_TYPE) ? SERVER_CARD_MEDIA_TYPE : "application/json",
-    },
-  });
+  const contentType = accept.includes(SERVER_CARD_MEDIA_TYPE) ? SERVER_CARD_MEDIA_TYPE : "application/json";
+  return { body: `${JSON.stringify(card, null, 2)}\n`, contentType };
 }
 
-/** Serves the MCP Catalog, the `.well-known` discovery entrypoint (SEP-2127). */
-export function serveMcpCatalog(req: Request): Response {
+/** Builds the MCP Catalog (the `.well-known` discovery entrypoint, SEP-2127). */
+export function buildMcpCatalog(cardUrl: string): { body: string; contentType: string } {
   const catalog = {
     specVersion: "draft",
     entries: [
@@ -85,11 +80,32 @@ export function serveMcpCatalog(req: Request): Response {
         identifier: "urn:air:fluxoperator.dev:flux-schema-catalog",
         displayName: SERVER_INFO.title,
         mediaType: SERVER_CARD_MEDIA_TYPE,
-        url: `${requestOrigin(req)}/mcp/server-card`,
+        url: cardUrl,
       },
     ],
   };
-  return new Response(`${JSON.stringify(catalog, null, 2)}\n`, {
-    headers: { ...DISCOVERY_HEADERS, "content-type": "application/json" },
+  return { body: `${JSON.stringify(catalog, null, 2)}\n`, contentType: "application/json" };
+}
+
+/**
+ * Serves the MCP Server Card (SEP-2127) for pre-connection discovery,
+ * deriving the endpoint from the request origin (https everywhere but local
+ * development).
+ */
+export function serveServerCard(req: Request): Response {
+  const { body, contentType } = buildServerCard(`${requestOrigin(req)}/mcp`, req.headers.get("accept") ?? "");
+  return new Response(body, {
+    headers: {
+      ...DISCOVERY_HEADERS,
+      "content-type": contentType,
+    },
+  });
+}
+
+/** Serves the MCP Catalog, the `.well-known` discovery entrypoint (SEP-2127). */
+export function serveMcpCatalog(req: Request): Response {
+  const { body, contentType } = buildMcpCatalog(`${requestOrigin(req)}/mcp/server-card`);
+  return new Response(body, {
+    headers: { ...DISCOVERY_HEADERS, "content-type": contentType },
   });
 }

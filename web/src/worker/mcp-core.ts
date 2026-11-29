@@ -15,8 +15,24 @@ import {
 import type { CatalogIndex, KindEntry, ProjectEntry, ProjectSourceEntry } from "../shared/types.ts";
 import type { Env } from "./index.ts";
 
-/** Public base URL for catalog objects returned by MCP tools and error messages. */
+/** Default public base URL for catalog objects returned by MCP tools and error messages. */
 export const CATALOG_BASE_URL = "https://schemas.fluxoperator.dev/catalog";
+
+let catalogBaseUrl = CATALOG_BASE_URL;
+
+/**
+ * Overrides the base URL used by `schemaUrl` (tool output and error
+ * messages), e.g. for a self-hosted catalog mirror. The default remains the
+ * hosted catalog, so Worker behavior is unchanged unless the setter runs.
+ */
+export function setCatalogBaseUrl(url: string): void {
+  catalogBaseUrl = url.replace(/\/+$/, "");
+}
+
+/** Current base URL in effect for `schemaUrl` (default: the hosted catalog). */
+export function getCatalogBaseUrl(): string {
+  return catalogBaseUrl;
+}
 
 /**
  * Maximum schema body size returned inline by `get_schema`, in bytes. Larger
@@ -255,7 +271,7 @@ export function formatGrepSchemaResponse(
  * segment is still encoded for safety.
  */
 export function schemaUrl(group: string, kind: string, version: string): string {
-  return `${CATALOG_BASE_URL}/${encodeURIComponent(group)}/${encodeURIComponent(kind)}_${encodeURIComponent(version)}.json`;
+  return `${catalogBaseUrl}/${encodeURIComponent(group)}/${encodeURIComponent(kind)}_${encodeURIComponent(version)}.json`;
 }
 
 /**

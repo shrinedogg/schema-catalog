@@ -10,6 +10,8 @@
     "copy-catalog": "bun scripts/copy-catalog.ts",
     "dev": "bun scripts/dev.ts",
     "serve": "bun scripts/serve.ts",
+    "selfhost": "bun src/selfhost/index.ts",
+    "selfhost-e2e": "bun scripts/selfhost-e2e-test.ts",
     "deploy": "wrangler deploy",
     "mcp-e2e": "bun scripts/mcp-e2e-test.ts"
   },

@@ -75,6 +75,20 @@ web-archive: ## Archive versioned minor snapshots of the allowlisted sources to 
 web-deploy: ## Deploy the Worker with the commit SHA as CATALOG_VERSION.
 	cd web && bunx wrangler deploy --var CATALOG_VERSION:$(WORKERS_CI_COMMIT_SHA)
 
+##@ Self-host
+
+.PHONY: selfhost
+selfhost: ## Run the self-hosted MCP server locally (env: PORT, CATALOG_DIR, CATALOG_ORIGIN, CATALOG_BASE_URL, PUBLIC_BASE_URL).
+	cd web && bun install --frozen-lockfile && bun run selfhost
+
+.PHONY: selfhost-test
+selfhost-test: ## Unit tests: self-host loader + the shared mcp-core and server-card suites.
+	cd web && bun install --frozen-lockfile && bun test test/selfhost-loader.test.ts test/mcp.test.ts test/server-card.test.ts
+
+.PHONY: selfhost-e2e
+selfhost-e2e: ## Local e2e smoke against the tiny fixture catalog (SELFHOST_E2E_LIVE=1 adds a hosted-origin run).
+	cd web && bun install --frozen-lockfile && bun scripts/selfhost-e2e-test.ts
+
 ##@ General
 
 .PHONY: help

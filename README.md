@@ -79,6 +79,44 @@ To use it, add the MCP config to your project's `.mcp.json`:
 See the [AI agents guide](https://schemas.fluxoperator.dev/agents) for the
 available tools and per-client setup instructions.
 
+## Self-hosted MCP
+
+The hosted endpoint above is a Cloudflare Worker. The same tools are served
+by a self-hosted Node container with no Cloudflare account, no R2 bucket,
+and no cluster required:
+
+```shell
+docker run --rm -p 8080:8080 ghcr.io/shrinedogg/flux-schema-mcp
+# or build locally (context is web/):
+docker build -f web/Dockerfile -t flux-schema-mcp web
+```
+
+The server is env-first; every variable is optional:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `8080` | Listen port |
+| `CATALOG_DIR` | unset | Mounted catalog directory: the R2-mirror layout (`latest/` + `history/`) or a plain `catalog/` tree. Local files **win** over the origin, so fork-owned custom schemas can override hosted ones |
+| `CATALOG_ORIGIN` | `https://schemas.fluxoperator.dev/catalog` | Public catalog fetched on demand for objects the local dir lacks; set to `""` to disable |
+| `CATALOG_BASE_URL` | the origin | Base URL quoted in tool output and error messages |
+| `PUBLIC_BASE_URL` | the request `Host` header | Endpoint advertised in the SEP-2127 server card |
+| `CATALOG_VERSION` | `selfhost` | Label for logs |
+
+The index resolves from `CATALOG_DIR/index.json`, then
+`CATALOG_DIR/latest/index.json` (local files win), then the origin's
+`index.json`, then the origin's site root (the hosted site serves its index
+at the root, not under `/catalog/`).
+
+Endpoints: `POST /mcp` (streamable HTTP, stateless), `/mcp/server-card` and
+`/.well-known/mcp/server-card.json` (SEP-2127), `/.well-known/mcp/catalog.json`,
+and `GET /healthz`.
+
+The image is published by `.github/workflows/build-image.yaml` on pushes to
+`main` (`main-<sha>` tags) and `v*` tags — note that GitHub disables Actions
+on forks by default, so enable them in the repository Settings first. Run
+the unit tests with `make selfhost-test` and the local e2e smoke against the
+tiny fixture catalog with `make selfhost-e2e`.
+
 ## Catalog
 
 Each project's ID names its provenance manifest, which pins the upstream
